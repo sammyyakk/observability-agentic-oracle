@@ -1,0 +1,78 @@
+version: "3.9"
+
+services:
+  oracle-db:
+    image: container-registry.oracle.com/database/free:23.5.0.0
+    container_name: oracle-db
+    environment:
+      ORACLE_PWD: ${ORACLE_PASSWORD:-supersecret}
+      ORACLE_ALLOW_REMOTE: "true"
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./data/oracle:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "echo 'select 1 from dual;' | sqlplus -S system/${ORACLE_PASSWORD:-supersecret}@//localhost:1521/FREEPDB1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  sqlcl-mcp:
+    build:
+      context: .
+      dockerfile: sqlcl-mcp.Dockerfile
+    container_name: sqlcl-mcp
+    env_file:
+      - .env
+    depends_on:
+      - oracle-db
+    ports:
+      - "2025:2025"
+    volumes:
+      - ./scripts:/scripts:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "nc -z localhost 2025"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.109.0
+    container_name: otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.59
+    container_name: jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+      - "14250:14250"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agentic-app
+    env_file:
+      - .env
+    depends_on:
+      - oracle-db
+      - sqlcl-mcp
+      - otel-collector
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    command: ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000"]
+
+volumes:
+  oracle-data:

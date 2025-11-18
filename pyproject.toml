@@ -1,0 +1,22 @@
+[project]
+name = "agentic-oracle-observability"
+version = "0.1.0"
+description = "Agentic AI reference app with Oracle SQLcl MCP integration and full observability"
+authors = [{ name = "Your Name" }]
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "I", "B", "UP", "N", "RUF"]
+ignore = ["E203", "E266", "E501", "B008"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra -q"
+testpaths = ["tests"]
